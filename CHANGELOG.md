@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.1
+
+### Changes
+
+**Work order bar:** the bar at the profession window can now be folded into a small tab or dragged freely and docked again, and its switches moved to a new "Crafting" section in the options.
+
+**Game data:** Quest, trainer, recipe and to-do data are updated to QuestieDB 1.1.11 and the latest What's Training.
+
 ## 1.2.0
 
 **At a glance:** coming back to a character now greets you with a short story of where you left off, and after a break of three days or more the book opens a "Previously on your journey" page.

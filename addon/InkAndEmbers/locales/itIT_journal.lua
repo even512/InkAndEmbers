@@ -201,6 +201,7 @@ L.add("itIT", "Options", {
   gBook = "Libro",
   gJourney = "Viaggio e mappa",
   gTodo = "Cose da fare e mini nota",
+  gCraft = "Artigianato",
   gQuick = "Note rapide",
   gQuestTracker = "Tracciamento missioni",
   questTrackerLabel = "Usa il tracciamento missioni integrato",

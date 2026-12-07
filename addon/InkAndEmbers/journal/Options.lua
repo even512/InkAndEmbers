@@ -26,6 +26,7 @@ local TX = ns.Locale.ns("Options", {
   gBook = "Buch",
   gJourney = "Reise und Karte",
   gTodo = "To Do und Mini-Zettel",
+  gCraft = "Handwerk",
   gQuick = "Schnellnotizen",
   gQuestTracker = "Quest-Tracker",
   questTrackerLabel = "Eigenen Quest-Tracker nutzen",
@@ -376,6 +377,11 @@ local function fireHidden()
   return ms ~= nil and type(ms.fireTalkHidden) == "function" and ms.fireTalkHidden() == true
 end
 
+-- group "Handwerk": only in WoW Forever and only with a loaded bar of the crafting module
+local function craftHidden()
+  return foreverOnly() or (Journal.ProfessionBar == nil and Journal.AuctionDock == nil)
+end
+
 -- the own quest tracker exists only in WoW Forever (journal/QuestTrackerHide.lua, client switch MapSpace.retailClient)
 local function questTrackerHidden()
   local Q = Journal.QuestTrackerHide
@@ -713,6 +719,15 @@ Options.GROUPS = {
         tip = tx("trainerTodoTip"),
         get = function() local P = Journal.Pages return not P or P.setting("trainerTodo") ~= false end,
         set = function(v) local P = Journal.Pages if P then P.setSetting("trainerTodo", bool(v)) end end },
+      { kind = "button", key = "todoReset", hidden = noPlans, label = tx("todoResetLabel"), button = tx("resetButton"),
+        tip = tx("todoResetTip"),
+        click = function() local T = TT() if T then call(T.reset) end end },
+    },
+  },
+  {
+    -- crafting module (WoW Forever only): the bars at the profession window and the auction house, one place to switch them
+    title = tx("gCraft"), hidden = craftHidden,
+    items = {
       { kind = "check", key = "professionBar", hidden = function() return foreverOnly() or Journal.ProfessionBar == nil end, default = true,
         label = function() local B = Journal.ProfessionBar return B and B.TEXT.optLabel or "" end,
         tip = function() local B = Journal.ProfessionBar return B and B.TEXT.optTip or "" end,
@@ -723,9 +738,11 @@ Options.GROUPS = {
         tip = function() local B = Journal.AuctionDock return B and B.TEXT.optTip or "" end,
         get = function() local B = Journal.AuctionDock return not B or B.setting() end,
         set = function(v) local B = Journal.AuctionDock if B then call(B.setEnabled, bool(v)) end end },
-      { kind = "button", key = "todoReset", hidden = noPlans, label = tx("todoResetLabel"), button = tx("resetButton"),
-        tip = tx("todoResetTip"),
-        click = function() local T = TT() if T then call(T.reset) end end },
+      { kind = "button", key = "professionBarReset", hidden = function() return foreverOnly() or Journal.ProfessionBar == nil end,
+        label = function() local B = Journal.ProfessionBar return B and B.TEXT.resetLabel or "" end,
+        button = tx("resetButton"),
+        tip = function() local B = Journal.ProfessionBar return B and B.TEXT.resetTip or "" end,
+        click = function() local B = Journal.ProfessionBar if B then call(B.resetLayout) end end },
     },
   },
   {

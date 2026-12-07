@@ -201,6 +201,7 @@ L.add("ruRU", "Options", {
   gBook = "Книга",
   gJourney = "Путь и карта",
   gTodo = "Дела и мини-заметка",
+  gCraft = "Ремесло",
   gQuick = "Быстрые заметки",
   gQuestTracker = "Трекер заданий",
   questTrackerLabel = "Использовать собственный трекер заданий",

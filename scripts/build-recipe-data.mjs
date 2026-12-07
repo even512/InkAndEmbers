@@ -48,7 +48,7 @@ export const SOURCE_SHA256 = {
   "Crafting/Recipes/Camelot/Cooking.lua": "05daa848232c2f453b8dafb8896603995f9418564966de8557da8c0600de7c3b",
   "Crafting/Recipes/Camelot/Enchanting.lua": "e1ab60a07e9cd35befc5a1cbe5f0c640416a9856d27f7ce6641d399737b23612",
   "Crafting/Recipes/Camelot/Engineering.lua": "b21fcd37cf0b1b8b397630d30686d38d1bc410e7d2dfb633b4b480b7543c6f20",
-  "Crafting/Recipes/Camelot/FirstAid.lua": "e75433a291aa2b4239344abec9d13a1a8d3934d08dcda115b0c0a6b45b6738ef",
+  "Crafting/Recipes/Camelot/FirstAid.lua": "1f2a5332b592bf35752afc25e82ebe6f6d2e49a433dfc524cbb758da6d04f93b",
   "Crafting/Recipes/Camelot/Fishing.lua": "3b68666fc22342a277b5918da2d2720a1555cdd13fde672a425b1611fc736825",
   "Crafting/Recipes/Camelot/Herbalism.lua": "cba8b4d7150611ed6d64b3ac12900d65490b1f39c8b35812474ea9c38e742144",
   "Crafting/Recipes/Camelot/Leatherworking.lua": "6799229c5ebbede614d04c041c6dcffdbc49ef72b342296957e88c4f6adfc0be",

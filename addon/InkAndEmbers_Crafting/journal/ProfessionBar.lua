@@ -26,8 +26,15 @@
 --   * C_TradeSkillUI.CraftRecipe / OpenRecipe / OpenTradeSkill and Journal.Waypoint.set are called ONLY from the OnClick of our own
 --     buttons (from a timer the game blocks them: ADDON_ACTION_BLOCKED); blocked once (error or Core.actionLog) -> fallback for the
 --     session: the button only chooses the recipe in the window and says so.
--- Option "professionBar" (Pages setting, default on; Options: "Leiste am Berufsfenster"). Texts: locale area "WerkBar"
--- (locales/<lang>_werkbar.lua).
+-- Fold and move (all on our own frames, nothing towards Blizzard changes): a small button in the head folds the bar into a narrow
+-- tab (PB.TAB_W wide) that sits where the bar would sit; a click on the tab unfolds it. Dragging the head (StartMoving on our own
+-- frame, left button, never in combat) frees the bar from the window: after the drop the position is stored (setting
+-- professionBarPos = { point, x, y }, offset from the bottom left corner of the screen in screen units, so it holds when the window's
+-- scale changes) and the bar is no longer aligned to the window; the anchor button next to the fold button (only while free) deletes
+-- the position and docks it again. Folded state = setting professionBarCollapsed. Folding, docking and every re-placement wait for
+-- the end of combat; a free bar and the tab stay inside the screen (clamp to screen plus a clamp of the stored values).
+-- Options "professionBar" (Pages setting, default on; Options group "Handwerk": "Leiste am Berufsfenster", "Leiste zurücksetzen" =
+-- PB.resetLayout). Texts: locale area "WerkBar" (locales/<lang>_werkbar.lua).
 local _, ns = ...
 
 local Journal = ns.Journal
@@ -62,6 +69,11 @@ PB.STEP_ROWS = 7
 PB.CHECK = "Interface\\RaidFrame\\ReadyCheck-Ready"
 PB.COST_LABEL_W = 150   -- cost line: label left, the amount right of it (never overlapping), missing prices in a line below
 PB.COST_GAP = 6
+PB.TAB_W = 22           -- the folded bar: a narrow tab
+PB.TAB_H = 72
+PB.TAB_ICON = "Interface\\Icons\\Trade_BlackSmithing"
+PB.GRIP_H = 42          -- the head (drag zone) of the bar
+PB.BTN = 16             -- small head buttons (fold, dock)
 PB.COLORS = Kit.COLORS
 
 PB.TEXT = ns.Locale.ns("WerkBar", {
@@ -157,7 +169,12 @@ PB.TEXT = ns.Locale.ns("WerkBar", {
   stageDoneMsg = "Etappe geschafft – Skill %s",
   orderDoneMsg = "Werkauftrag erledigt: %s",
   optLabel = "Leiste am Berufsfenster",
-  optTip = "Eine Leiste direkt am Berufsfenster: Werkauftrag planen (Ziel-Skill, Route, Material) und Schritt für Schritt herstellen (nur WoW Forever).",
+  optTip = "Eine Leiste direkt am Berufsfenster: Werkauftrag planen (Ziel-Skill, Route, Material) und Schritt für Schritt herstellen (nur WoW Forever). Der Strich oben rechts klappt sie zu einem kleinen Reiter ein, am Kopf lässt sie sich frei verschieben.",
+  resetLabel = "Leiste zurücksetzen",
+  resetTip = "Klappt die Leiste am Berufsfenster wieder auf und dockt sie wieder am Fenster an (nur WoW Forever).",
+  collapseTip = { "Einklappen", "Die Leiste wird zu einem kleinen Reiter am Berufsfenster." },
+  tabTip = { "Werkauftrag öffnen" },
+  dockTip = { "Wieder ans Berufsfenster andocken" },
   pageHead = "WERKAUFTRAG",
   pageNone = "Kein offener Werkauftrag für diesen Beruf.",
   pageHint = "Öffnet das Berufsfenster: die Leiste plant Eure Route zum Ziel-Skill.",
@@ -234,6 +251,23 @@ function PB.setEnabled(on)
   if P and type(P.setSetting) == "function" then P.setSetting("professionBar", on and true or false) end
   PB.update()
 end
+
+-- folded into the tab? (missing / invalid = unfolded)
+function PB.collapsed()
+  local P = Journal.Pages
+  if not (P and type(P.setting) == "function") then return false end
+  return P.setting("professionBarCollapsed") == true
+end
+
+-- the stored free position { point, x, y } (a copy; Pages.setting only returns validated values), nil = docked at the window
+local function freePos()
+  local P = Journal.Pages
+  if not (P and type(P.setting) == "function") then return nil end
+  local v = P.setting("professionBarPos")
+  if type(v) ~= "table" then return nil end
+  return { point = v.point, x = v.x, y = v.y }
+end
+PB.position = freePos
 
 -- Blizzard's window (nil as long as Blizzard_Professions is not loaded)
 local function window()
@@ -642,6 +676,27 @@ local function matRow(parent, w)
   return r
 end
 
+-- small square head button (fold, dock) with a tooltip; `icon(b)` paints its symbol from plain rectangles (no font or texture file)
+local function iconButton(parent, tipLines, icon)
+  local C = PB.COLORS
+  local b = CreateFrame("Button", nil, parent)
+  b:SetSize(PB.BTN, PB.BTN)
+  b.bg = rect(b, C.btn, "BACKGROUND")
+  b.bg:SetAllPoints(b)
+  icon(b)
+  b.tipLines = tipLines
+  b:SetScript("OnEnter", function(self)
+    self.bg:SetColorTexture(C.btnHover[1], C.btnHover[2], C.btnHover[3], C.btnHover[4])
+    if self.tipLines then W.tip(self, self.tipLines) end
+  end)
+  b:SetScript("OnLeave", function(self)
+    self.bg:SetColorTexture(C.btn[1], C.btn[2], C.btn[3], C.btn[4])
+    W.hideTip(self)
+  end)
+  b:SetScript("OnClick", function(self) if self.act then safe(self.act, self) end end)
+  return b
+end
+
 local function build()
   if st.frame then return st.frame end
   local C = PB.COLORS
@@ -650,14 +705,47 @@ local function build()
   f:SetFrameStrata("MEDIUM")
   if f.SetClampedToScreen then f:SetClampedToScreen(true) end
   if f.SetDontSavePosition then f:SetDontSavePosition(true) end
+  if f.SetMovable then f:SetMovable(true) end
   f:EnableMouse(true)
   Kit.skin(f)
   f:Hide()
   local inner = PB.W - PB.PAD * 2
 
+  -- head: drag zone (left button) over the top of the bar, with the fold and dock buttons above it at the right
+  f.grip = CreateFrame("Frame", nil, f)
+  f.grip:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
+  f.grip:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, 0)
+  f.grip:SetHeight(PB.GRIP_H)
+  f.grip:EnableMouse(true)
+  f.grip:RegisterForDrag("LeftButton")
+  f.grip:SetScript("OnDragStart", function() safe(PB.dragStart) end)
+  f.grip:SetScript("OnDragStop", function() safe(PB.dragStop) end)
+  local top = (f.grip:GetFrameLevel() or 1) + 2
+  f.collapse = iconButton(f, T.collapseTip, function(b)
+    local bar = rect(b, C.gold, "OVERLAY")
+    bar:SetSize(8, 2)
+    bar:SetPoint("CENTER", b, "CENTER", 0, 0)
+  end)
+  f.collapse:SetFrameLevel(top)
+  f.collapse:SetPoint("TOPRIGHT", f, "TOPRIGHT", -8, -7)
+  f.collapse.act = function() PB.setCollapsed(true) end
+  -- docked symbol: a window (dim) with the bar (gold) at its side
+  f.dock = iconButton(f, T.dockTip, function(b)
+    local win = rect(b, C.dim, "OVERLAY")
+    win:SetSize(5, 9)
+    win:SetPoint("RIGHT", b, "CENTER", -1, 0)
+    local bar = rect(b, C.gold, "OVERLAY")
+    bar:SetSize(4, 9)
+    bar:SetPoint("LEFT", b, "CENTER", 0, 0)
+  end)
+  f.dock:SetFrameLevel(top)
+  f.dock:SetPoint("TOPRIGHT", f, "TOPRIGHT", -8 - PB.BTN - 4, -7)
+  f.dock.act = function() PB.dock() end
+  f.dock:Hide()
+
   -- every text has a fixed width and does not wrap (cut with "..." by the game) unless it is a hint that may grow downwards
   f.head = font(f, "label", 13, C.gold)
-  f.head:SetWidth(inner)
+  f.head:SetWidth(inner - 2 * PB.BTN - 8) -- the two head buttons sit at the right of the first line
   f.head:SetWordWrap(false)
   f.skill = font(f, "label", 12, C.dim)
   f.skill:SetWidth(inner)
@@ -762,6 +850,46 @@ local function build()
 
   st.frame = f
   return f
+end
+
+-- the folded bar: a narrow plate with the crafting symbol; a click unfolds the bar (own UIParent frame like the bar)
+local function buildTab()
+  if st.tab then return st.tab end
+  local C = PB.COLORS
+  local t = CreateFrame("Button", PB.NAME .. "Tab", UIParent)
+  t:SetSize(PB.TAB_W, PB.TAB_H)
+  t:SetFrameStrata("MEDIUM")
+  if t.SetClampedToScreen then t:SetClampedToScreen(true) end
+  if t.SetDontSavePosition then t:SetDontSavePosition(true) end
+  t:EnableMouse(true)
+  Kit.skin(t)
+  t:Hide()
+  t.icon = t:CreateTexture(nil, "ARTWORK")
+  t.icon:SetSize(16, 16)
+  t.icon:SetPoint("TOP", t, "TOP", 0, -9)
+  t.icon:SetTexture(PB.TAB_ICON)
+  t.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  t.icon:SetAlpha(0.85)
+  -- three small gold ticks below the symbol: the bar's "grip" in miniature
+  t.ticks = {}
+  for i = 1, 3 do
+    local tick = rect(t, C.gold, "OVERLAY")
+    tick:SetSize(10, 2)
+    tick:SetPoint("TOP", t, "TOP", 0, -32 - (i - 1) * 8)
+    t.ticks[i] = tick
+  end
+  t.tipLines = T.tabTip
+  t:SetScript("OnEnter", function(self)
+    self.icon:SetAlpha(1)
+    W.tip(self, self.tipLines)
+  end)
+  t:SetScript("OnLeave", function(self)
+    self.icon:SetAlpha(0.85)
+    W.hideTip(self)
+  end)
+  t:SetScript("OnClick", function() safe(PB.setCollapsed, false) end)
+  st.tab = t
+  return t
 end
 
 local function textHeight(fs, fallback)
@@ -1294,28 +1422,53 @@ local function protrusion(w, ew, l, b, ww, barH)
   return right, left
 end
 
--- anchors the bar to the window: bottom aligned right of it (clear of the tab column), or left when the screen edge leaves no
--- room; scale follows the window
-local function place()
-  local f, w = st.frame, window()
-  if not (f and w) or inCombat() then return false end
+-- places the bar (kind "bar") or the tab (kind "tab"), outside combat only. Free (stored position): at that position inside the
+-- screen. Docked: bottom aligned right of the window (clear of the tab column), or left when the screen edge leaves no room.
+-- The scale follows the window in both cases.
+local function place(f, kind)
+  kind = kind or "bar"
+  local w = window()
+  if not (f and w) or inCombat() or st.dragging then return false end
+  local tab = kind == "tab"
+  local width = tab and PB.TAB_W or PB.W
+  local sigKey, okKey = tab and "tabSig" or "placeSig", tab and "tabAnchored" or "anchored"
   local sw = UIParent and num(method(UIParent, "GetWidth")) or nil
+  local sh = UIParent and num(method(UIParent, "GetHeight")) or nil
   local ew, eu = scaleOf(w), UIParent and scaleOf(UIParent) or nil
   local k = (ew and eu) and max(0.5, min(2, ew / eu)) or 1
+  local barH = num(f:GetHeight()) or 0
+  local free = freePos()
+  if free then
+    -- screen units -> frame units; a top left anchored position is kept inside the screen (screen size or resolution may have changed)
+    local x, y = free.x, free.y
+    if free.point == "TOPLEFT" then
+      if sw and sw > 0 then x = max(0, min(x, sw - width * k)) end
+      if sh and sh > 0 then y = max(min(barH * k, sh), min(y, sh)) end
+    end
+    local sig = table.concat({ "free", free.point, tostring(x), tostring(y), tostring(k), tostring(sw), tostring(sh),
+      tostring(barH) }, "|")
+    if sig == st[sigKey] and st[okKey] then return true end
+    st[sigKey] = sig
+    f:SetScale(k)
+    f:ClearAllPoints()
+    f:SetPoint(free.point, UIParent, "BOTTOMLEFT", x / k, y / k)
+    st[okKey] = true
+    if not tab then st.side = nil end
+    return true
+  end
   local l, b, ww = method(w, "GetRect")
   l, b, ww = num(l), num(b), num(ww)
-  local barH = num(f:GetHeight()) or 0
   local extraR, extraL = 0, 0
   if l and b and ww then extraR, extraL = protrusion(w, ew or 1, l, b, ww, barH) end
   local side = "right"
   if l and ww and sw and sw > 0 then
     local r = (l + ww + extraR) * k
-    if r + PB.GAP + PB.W * k > sw and (l - extraL) * k - PB.GAP - PB.W * k >= 0 then side = "left" end
+    if r + PB.GAP + width * k > sw and (l - extraL) * k - PB.GAP - width * k >= 0 then side = "left" end
   end
   local sig = table.concat({ side, tostring(k), tostring(l), tostring(ww), tostring(sw), tostring(extraR), tostring(extraL),
     tostring(barH) }, "|")
-  if sig == st.placeSig and st.anchored then return true end
-  st.placeSig = sig
+  if sig == st[sigKey] and st[okKey] then return true end
+  st[sigKey] = sig
   f:SetScale(k)
   f:ClearAllPoints()
   if side == "right" then
@@ -1323,20 +1476,42 @@ local function place()
   else
     f:SetPoint("BOTTOMRIGHT", w, "BOTTOMLEFT", -(PB.GAP + extraL), 0)
   end
-  st.anchored, st.side = true, side
+  st[okKey] = true
+  if not tab then st.side = side end
   return true
 end
 
-local function hideBar()
-  local f = st.frame
-  if not f then return end
-  pcall(f.Hide, f)
-  if f.SetAlpha then pcall(f.SetAlpha, f, 0) end
+local function hideFrame(fr)
+  if not fr then return end
+  pcall(fr.Hide, fr)
+  if fr.SetAlpha then pcall(fr.SetAlpha, fr, 0) end
+end
+
+local function hideBarTips(f)
   for _, row in ipairs(f.mats) do W.hideTip(row) end
   for _, row in ipairs(f.routes) do W.hideTip(row) end
   for _, row in ipairs(f.steps) do W.hideTip(row) end
   for _, b in ipairs(f.chips) do W.hideTip(b) end
   W.hideTip(f.main)
+  W.hideTip(f.collapse)
+  W.hideTip(f.dock)
+end
+
+local function hideBar()
+  local f, t = st.frame, st.tab
+  st.shown = nil
+  if t then
+    hideFrame(t)
+    W.hideTip(t)
+  end
+  if not f then return end
+  if st.dragging then
+    st.dragging = false
+    pcall(f.StopMovingOrSizing, f)
+    st.placeSig, st.tabSig = nil, nil -- the half dragged spot is not a placement: the next opening places the bar again
+  end
+  hideFrame(f)
+  hideBarTips(f)
 end
 
 -- Update: the one place where visibility, placement and content come together ------------------------------------------------------------
@@ -1347,30 +1522,107 @@ function PB.update(force)
     hideBar()
     return false
   end
-  if not st.frame then
-    if inCombat() then
-      st.wantBuild = true -- built after combat (PLAYER_REGEN_ENABLED)
+  local want = PB.collapsed() and "tab" or "bar"
+  local combat = inCombat()
+  -- in combat nothing is built or moved: a frame that was never placed waits, and so does a change between bar and tab
+  if combat then
+    if (want == "tab" and not st.tabAnchored) or (want == "bar" and not st.anchored) or (st.shown and st.shown ~= want) then
+      st.wantBuild = true -- built / switched after combat (PLAYER_REGEN_ENABLED)
       return false
     end
-    build()
+  end
+  local f
+  if want == "tab" then f = st.tab else f = st.frame end
+  if not f then
+    if want == "tab" then f = buildTab() else f = build() end
     force = true
   end
-  local f = st.frame
   local wasHidden = not (f:IsShown() == true) or (f.GetAlpha and f:GetAlpha() == 0)
-  if inCombat() and not st.anchored then
-    return false -- never placed yet: wait for the end of combat, show nothing at a wrong place
+  if want == "bar" then
+    local sig = signature()
+    if force or wasHidden or sig ~= st.sig then
+      st.sig, st.dirty = sig, false
+      draw()
+      st.sig = signature()
+    end
+    f.dock:SetShown(freePos() ~= nil) -- the anchor button only exists while the bar is free
   end
-  local sig = signature()
-  if force or wasHidden or sig ~= st.sig then
-    st.sig, st.dirty = sig, false
-    draw()
-    st.sig = signature()
+  if not combat then place(f, want) end -- after drawing: the bar's height decides which tabs it could touch
+  -- the other one gives way
+  local other
+  if want == "tab" then other = st.frame else other = st.tab end
+  if other and other:IsShown() == true then
+    hideFrame(other)
+    if want == "tab" then hideBarTips(other) else W.hideTip(other) end
   end
-  if not inCombat() then place() end -- after drawing: the bar's height decides which tabs it could touch
   if wasHidden then
     if f.SetAlpha then f:SetAlpha(1) end
     f:Show()
   end
+  st.shown = want
+  return true
+end
+
+-- Fold, drag, dock (clicks and drag of our own frames; nothing in combat) ---------------------------------------------------------
+
+function PB.setCollapsed(on)
+  if inCombat() then return false end
+  local P = Journal.Pages
+  if not (P and type(P.setSetting) == "function") then return false end
+  if not P.setSetting("professionBarCollapsed", on and true or false) then return false end
+  PB.update(true)
+  return true
+end
+
+-- the anchor button: deletes the free position, the bar sits at the window again
+function PB.dock()
+  if inCombat() then return false end
+  local P = Journal.Pages
+  if not (P and type(P.setSetting) == "function") then return false end
+  P.setSetting("professionBarPos", nil)
+  st.placeSig, st.tabSig = nil, nil
+  PB.update(true)
+  return true
+end
+
+-- Options button: unfolded and docked again (in combat only the settings change, the display follows after combat)
+function PB.resetLayout()
+  local P = Journal.Pages
+  if not (P and type(P.setSetting) == "function") then return false end
+  P.setSetting("professionBarCollapsed", false)
+  P.setSetting("professionBarPos", nil)
+  st.placeSig, st.tabSig = nil, nil
+  PB.update(true)
+  return true
+end
+
+local function round2(v) return floor(v * 100 + 0.5) / 100 end
+
+-- OnDragStart of the head: the bar moves with the mouse (StartMoving of our own frame); not in combat
+function PB.dragStart()
+  local f = st.frame
+  if not f or st.dragging or inCombat() or type(f.StartMoving) ~= "function" then return false end
+  st.dragging = true
+  local ok = pcall(f.StartMoving, f)
+  if not ok then st.dragging = false end
+  return ok
+end
+
+-- OnDragStop: the drop position is stored (top left corner in screen units) and the bar is placed from it
+function PB.dragStop()
+  local f = st.frame
+  if not (f and st.dragging) then return false end
+  st.dragging = false
+  pcall(f.StopMovingOrSizing, f)
+  local l, t = num(method(f, "GetLeft")), num(method(f, "GetTop"))
+  local P = Journal.Pages
+  if l and t and P and type(P.setSetting) == "function" then
+    local s = num(method(f, "GetScale")) or 1
+    P.setSetting("professionBarPos", { point = "TOPLEFT", x = round2(l * s), y = round2(t * s) })
+  end
+  st.placeSig = nil
+  if not inCombat() then place(f, "bar") end
+  f.dock:SetShown(freePos() ~= nil)
   return true
 end
 

@@ -199,6 +199,7 @@ L.add("ptBR", "Options", {
   gBook = "Livro",
   gJourney = "Jornada e Mapa",
   gTodo = "Tarefas e Mininotas",
+  gCraft = "Ofícios",
   gQuick = "Notas rápidas",
   gToasts = "Notificações",
   gMedals = "Medalhas",

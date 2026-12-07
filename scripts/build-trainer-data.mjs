@@ -30,8 +30,8 @@ import luaparse from "luaparse";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 export const DEFAULT_OUT = path.join(ROOT, "addon", "InkAndEmbers", "data");
-export const PINNED_COMMIT = "0de3283e92421a1339c1e890f4369a1b21a00a78";
-export const PINNED_DATE = "2026-11-19";
+export const PINNED_COMMIT = "c12500204f41eefef7e1bca7ef3aafa47f09f661";
+export const PINNED_DATE = "2026-12-05";
 export const SOURCE_URL = "https://github.com/fusionpit/WhatsTraining/tree/master/Classes/Camelot";
 export const CLASSES = ["DRUID", "HUNTER", "MAGE", "PALADIN", "PRIEST", "ROGUE", "SHAMAN", "WARLOCK", "WARRIOR"];
 const FILE_OF = { DRUID: "Druid", HUNTER: "Hunter", MAGE: "Mage", PALADIN: "Paladin", PRIEST: "Priest", ROGUE: "Rogue",
@@ -49,7 +49,7 @@ export const SOURCE_SHA256 = {
   "Classes/Camelot/Shaman.lua": "20c180d59af1dde44c2ab648955b221f2771e4ae0424ee130f0840689f4972bc",
   "Classes/Camelot/Warlock.lua": "f1d16dbb32888ebc039b6761e282d9ed60b31915790d4ad05612a01946d0a869",
   "Classes/Camelot/Warrior.lua": "31a56c69bfc43ba5f0e68e11999c3f4e6a47edd7a40df526082b0626416b00cf",
-  "Classes/Camelot/QuestSpells.lua": "0f26c61f566330ed3abb3e17b88df966752b2b2f365b3cbf0a00e1c674d3be5f",
+  "Classes/Camelot/QuestSpells.lua": "2610e178d0db350f10a838b2a5ada8f0a4645e3228bbb68e3779706848c65ea8",
 };
 export const LIMITS = { id: 2147483647, level: 60, cost: 10000000, perClassMin: 40, perClassMax: 400, petMin: 20, petMax: 100, srcBytes: 256 * 1024, outBytes: 128 * 1024 };
 

@@ -59,6 +59,9 @@ Pages.TEXT = ns.Locale.ns("Pages", {
 -- Tab labels per page id (looked up lazily: the language is only known at ADDON_LOADED)
 Pages.LABELS = setmetatable({}, { __index = function(_, id) return Pages.TEXT["tab_" .. tostring(id)] end })
 Pages.ALBUM_FILTERS = { all = true, levels = true, fights = true, finds = true, places = true }
+-- anchor points allowed for the freely placed work order bar (setting professionBarPos)
+Pages.BAR_POINTS = { TOPLEFT = true, TOP = true, TOPRIGHT = true, LEFT = true, CENTER = true, RIGHT = true, BOTTOMLEFT = true,
+  BOTTOM = true, BOTTOMRIGHT = true }
 Pages.errors = 0
 
 local KNOWN = {}
@@ -157,6 +160,22 @@ local CHECK = {
   trainerTodo = function(v) return type(v) == "boolean" end,
   -- work order bar at the Blizzard profession window (journal/ProfessionBar.lua); missing = on
   professionBar = function(v) return type(v) == "boolean" end,
+  -- the bar folded into a small tab at the profession window (journal/ProfessionBar.lua); missing = unfolded
+  professionBarCollapsed = function(v) return type(v) == "boolean" end,
+  -- the bar placed freely: { point = anchor point of the bar, x, y = offset from the bottom left corner of the screen }; missing = docked
+  -- at the profession window; nil clears it. Strict: known point, finite numbers in a sane range, no other keys.
+  professionBarPos = function(v)
+    if v == nil then return true end
+    if type(v) ~= "table" or Pages.BAR_POINTS[v.point] ~= true then return false end
+    for k in pairs(v) do
+      if k ~= "point" and k ~= "x" and k ~= "y" then return false end
+    end
+    for _, n in ipairs({ "x", "y" }) do
+      local c = v[n]
+      if type(c) ~= "number" or c ~= c or c < -20000 or c > 20000 then return false end
+    end
+    return true
+  end,
   -- work order bar (shopping list) at the Blizzard auction house (journal/AuctionDock.lua); missing = on
   auctionDock = function(v) return type(v) == "boolean" end,
   talentHint = function(v) return type(v) == "boolean" end,
@@ -176,7 +195,7 @@ local CHECK = {
 local DEFAULT = { toast = true, toastSound = true, toastMedal = true, toastZone = true, welcome = true, welcomeRecap = true, narrator = "own", restReview = false, saveReminder = false, autoShots = true,
   bookSounds = true, worldMap = true, worldPins = true,
   albumFilter = "all", showHiddenChars = false, openLocked = false, openGroup = false, openRepeat = false, openClass = true,
-  openCategory = false, trainerTodo = true, professionBar = true, auctionDock = true, talentHint = true, todoToast = true, levelSlip = true, milestoneSlip = true, trainFilter = "now", craftFilter = "trainer", heatKind = "stay" }
+  openCategory = false, trainerTodo = true, professionBar = true, professionBarCollapsed = false, auctionDock = true, talentHint = true, todoToast = true, levelSlip = true, milestoneSlip = true, trainFilter = "now", craftFilter = "trainer", heatKind = "stay" }
 
 -- Old saved games had two switches: "welcome" (greeting) and "welcomeSlip" (welcome-back note). Now there is one: on only if both
 -- were on (nil = default on). The old key is removed, so this runs once per saved game.

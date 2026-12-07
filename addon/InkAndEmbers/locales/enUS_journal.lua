@@ -202,6 +202,7 @@ L.add("enUS", "Options", {
   gBook = "Book",
   gJourney = "Journey and Map",
   gTodo = "To-Do and Mini Note",
+  gCraft = "Crafting",
   gQuick = "Quick Notes",
   gQuestTracker = "Quest Tracker",
   questTrackerLabel = "Use the own quest tracker",
