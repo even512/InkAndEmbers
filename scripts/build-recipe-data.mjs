@@ -43,22 +43,23 @@ export const PROFESSIONS = {
 // SHA-256 der Quelldateien im gepinnten Commit (Pruefung, dass genau dieser Stand eingelesen wird)
 export const SOURCE_SHA256 = {
   LICENSE: TRAINER_SHA256.LICENSE,
-  "Crafting/Recipes/Camelot/Alchemy.lua": "2afee618157ee2480e40f7d210bff19a8f94161710d06d1f5181f95d623b566d",
-  "Crafting/Recipes/Camelot/Blacksmithing.lua": "63d3c2d58af581b7a3f22816ef796ca65df5afe8433f5fd7b236ab1480a0f86a",
-  "Crafting/Recipes/Camelot/Cooking.lua": "05daa848232c2f453b8dafb8896603995f9418564966de8557da8c0600de7c3b",
-  "Crafting/Recipes/Camelot/Enchanting.lua": "e1ab60a07e9cd35befc5a1cbe5f0c640416a9856d27f7ce6641d399737b23612",
-  "Crafting/Recipes/Camelot/Engineering.lua": "b21fcd37cf0b1b8b397630d30686d38d1bc410e7d2dfb633b4b480b7543c6f20",
-  "Crafting/Recipes/Camelot/FirstAid.lua": "1f2a5332b592bf35752afc25e82ebe6f6d2e49a433dfc524cbb758da6d04f93b",
-  "Crafting/Recipes/Camelot/Fishing.lua": "3b68666fc22342a277b5918da2d2720a1555cdd13fde672a425b1611fc736825",
-  "Crafting/Recipes/Camelot/Herbalism.lua": "cba8b4d7150611ed6d64b3ac12900d65490b1f39c8b35812474ea9c38e742144",
-  "Crafting/Recipes/Camelot/Leatherworking.lua": "6799229c5ebbede614d04c041c6dcffdbc49ef72b342296957e88c4f6adfc0be",
-  "Crafting/Recipes/Camelot/Mining.lua": "3d8865da0331d67f88f69d77340c7f9b372e8d7e6a0b15cf7c5d3c6e0a4841f1",
-  "Crafting/Recipes/Camelot/Skinning.lua": "38941f22f14b06efef893bd9882f698a3e5d0627abdbbbdb25a9b3684b02551a",
-  "Crafting/Recipes/Camelot/Tailoring.lua": "3164898ac8e372d72166edb23f2fe9fdfc199b4f6fd0589987b01330751e6d9f",
+  "Crafting/Recipes/Camelot/Alchemy.lua": "5f9b23c5f7940142e95ff1086c8477819bda52d1e0a59ed7be70c2ea3ea2b884",
+  "Crafting/Recipes/Camelot/Blacksmithing.lua": "6986904ab4e4e58d4efcf52a5c6745dce7dc7c1787ac8658174d76bdd5cd6799",
+  "Crafting/Recipes/Camelot/Cooking.lua": "fa828c890ccb77d1f43261ed7a78dd122ca491fdec5dc5c9d7058cf062b7d51e",
+  "Crafting/Recipes/Camelot/Enchanting.lua": "c1fa39b5d2d6fd7140aeb9169f3e9418ac082296546b3183c5c461feb392b103",
+  "Crafting/Recipes/Camelot/Engineering.lua": "ce747383f208c494a5032c78a768533dc8ee38f9d43d3684939aa86124b3a181",
+  "Crafting/Recipes/Camelot/FirstAid.lua": "95ee581dddf9711e39863fc331979592fb65379705c76e624897ad4a4eb78c34",
+  "Crafting/Recipes/Camelot/Fishing.lua": "fe3d5a3742a0535d85192038f435ac73aff0dbed6ed99b69f83be020e31c0987",
+  "Crafting/Recipes/Camelot/Herbalism.lua": "01335aace4a54e8b08d7620aa4f6515b299088b56df936bf902028208e55de57",
+  "Crafting/Recipes/Camelot/Leatherworking.lua": "9138cefbf2cbc8e07b099bc4c4d2295be9a47be11d4cbbcd35e2b0754d249228",
+  "Crafting/Recipes/Camelot/Mining.lua": "4e243e895b3562e7a0abdef223f0db8f1012efec2c00322268ec50f63fe9737d",
+  "Crafting/Recipes/Camelot/Skinning.lua": "a9c15ee3f6a37a42a408f37f9933ecb86168350b01834c5fc8ff74b7ea73d68f",
+  "Crafting/Recipes/Camelot/Tailoring.lua": "0c9529a7c015a28583e507500a951b8ce0b8ae782f6c881a025975168b96535b",
 };
 export const LIMITS = { id: 2147483647, skill: 600, level: 60, cost: 10000000, favor: 100000, minPerSkill: 3, minTotal: 1000, srcBytes: 256 * 1024, outBytes: 160 * 1024 };
-const SOURCES = { trainer: "T", vendor: "V", quest: "Q", drop: "D", crafted: "C", world_object: "O" };
-const SOURCE_ORDER = ["trainer", "vendor", "quest", "drop", "crafted", "world_object"];
+// Taschendiebstahl zaehlt als Beute (D); Behaelter und Angeln als Fundort (O)
+const SOURCES = { trainer: "T", vendor: "V", quest: "Q", drop: "D", pickpocket: "D", crafted: "C", world_object: "O", container: "O", fishing: "O" };
+const SOURCE_LETTERS = ["T", "V", "Q", "D", "C", "O"];
 const RANKS = { Journeyman: "J", Expert: "E", Artisan: "A" };
 
 const HELP = `InkAndEmbers: Rezeptdaten (Pläne > Handwerk) aus "What's Training?" erzeugen
@@ -176,7 +177,8 @@ export function convertEntry(e, where = "?") {
   if (!Array.isArray(e.source) || e.source.length === 0 || e.source.length > 6 || !e.source.every((s) => Object.prototype.hasOwnProperty.call(SOURCES, s))) {
     throw new Error(`${where} ${e.spell}: ungueltige Quelle`);
   }
-  const src = SOURCE_ORDER.filter((s) => e.source.includes(s)).map((s) => SOURCES[s]).join("");
+  const letters = new Set(e.source.map((s) => SOURCES[s]));
+  const src = SOURCE_LETTERS.filter((c) => letters.has(c)).join("");
   const cost = e.cost ?? 0;
   if (!Number.isInteger(cost) || cost < 0 || cost > LIMITS.cost) throw new Error(`${where} ${e.spell}: ungueltiger Preis`);
   const favor = e.merchantFavor ?? 0;
@@ -211,6 +213,10 @@ export function convertEntry(e, where = "?") {
   if (e.side !== undefined) {
     if (e.side !== "Alliance" && e.side !== "Horde") throw new Error(`${where} ${e.spell}: ungueltige Seite`);
     faction = e.side[0];
+  } else if (e.sourceFaction !== undefined) {
+    // seit Dezember 2026 rechnet die Quelle die Fraktion selbst aus (Haendler-/Questlisten stehen nicht mehr am Rezept)
+    if (e.sourceFaction !== "Alliance" && e.sourceFaction !== "Horde") throw new Error(`${where} ${e.spell}: ungueltige Fraktion`);
+    faction = e.sourceFaction[0];
   } else if (refs.length > 0 && !/[TD]/.test(src)) {
     const set = new Set(refs.map((r) => r.faction ?? ""));
     if (set.size === 1 && !set.has("")) faction = [...set][0][0];

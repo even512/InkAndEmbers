@@ -1294,7 +1294,9 @@ local function nearest(pts, here)
   return pts[1], nil
 end
 
+-- never inside an instance: from 1.60.2 on the game blocks GetDistanceSqToQuest for addons there
 local function lastResortDist(rec)
+  if flag(call(rawget(_G, "IsInInstance"))) then return nil end
   local sq, onContinent = call(type(C_QuestLog) == "table" and C_QuestLog.GetDistanceSqToQuest or nil, rec.questID)
   sq = num(sq)
   if not sq or sq < 0 or onContinent == false then return nil end

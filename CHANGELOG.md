@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.2
+
+### Changes
+
+**Quest tracker:** the tracker is ready for WoW Forever 1.60.2 and no longer asks the game for quest distances inside dungeons and raids, where addons may no longer do so.
+
+**Game data:** quest, dungeon, trainer, recipe and to-do data are updated to QuestieDB 1.1.15 and the latest What's Training, including the new dungeon The Shaper's Terrace.
+
 ## 1.2.1
 
 ### Changes
